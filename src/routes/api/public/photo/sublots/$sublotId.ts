@@ -15,10 +15,10 @@ export const Route = createFileRoute("/api/public/photo/sublots/$sublotId")({
         if (!s) return json({ error: "Sublot not found" }, 404);
         if (!["photography", "ready_to_export"].includes(s.status)) return json({ error: `Sublot is ${s.status}; not open for photography` }, 409);
         const { data: items } = await g.admin.from("items")
-          .select("sequence,compartment_no,ser_no,compcode,ic,photo_filename,pcs,photo_url,photo_skipped_at,photo_skip_reason,photo_matched_at, tray_sessions(trays(tray_code,rows,columns))")
+          .select("sequence,compartment_no,ser_no,compcode,ic,photo_filename,pcs,photo_url,photo_skipped_at,photo_skip_reason,photo_matched_at, tray_sessions(tray_label,rows,columns)")
           .eq("sublot_id", params.sublotId).is("deleted_at", null).not("sequence", "is", null).order("sequence");
         const trays = new Map<string, any>();
-        for (const i of items ?? []) { const t = i.tray_sessions?.trays; if (t && !trays.has(t.tray_code)) trays.set(t.tray_code, { tray_code: t.tray_code, rows: t.rows, columns: t.columns }); }
+        for (const i of items ?? []) { const t = i.tray_sessions; if (t && !trays.has(t.tray_label)) trays.set(t.tray_label, { tray_code: t.tray_label, rows: t.rows, columns: t.columns }); }
         const first = items?.[0];
         const all = items ?? [];
         return json({
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/public/photo/sublots/$sublotId")({
           skipped_count: all.filter((i: any) => photoStatus(i) === "skipped").length,
           trays: [...trays.values()],
           items: (items ?? []).map((i: any) => ({
-            sequence: i.sequence, tray_code: i.tray_sessions?.trays?.tray_code, compartment_no: i.compartment_no, ser_no: i.ser_no,
+            sequence: i.sequence, tray_code: i.tray_sessions?.tray_label, compartment_no: i.compartment_no, ser_no: i.ser_no,
             filename: i.photo_filename, pcs: i.pcs, status: photoStatus(i),
             skip_reason: photoStatus(i) === "skipped" ? i.photo_skip_reason ?? null : null,
             photographed_at: i.photo_url ? i.photo_matched_at ?? null : null,

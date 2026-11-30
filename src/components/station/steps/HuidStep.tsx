@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Camera, CheckCircle2, FileSpreadsheet, Keyboard, Loader2, Pencil, X, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TraySwitcher } from "../TraySwitcher";
+import { TraySwitcher, useTraySessions } from "../TraySwitcher";
 import { Legend } from "../TrayGrid";
 import { useSync } from "@/lib/offline";
 import { db, rpc, errMsg, fmt3 } from "@/lib/db";
@@ -14,37 +15,175 @@ import { parseHuids } from "@/lib/imports";
 import { hasConfusable, normHuid, validHuid } from "@/lib/huid-match";
 import { HOLD_LABEL, type HoldFlag, type Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { pad, huidsDone, sortedItems, Grid, type StepProps, type Snap, type Station } from "./shared";
+import { pad, huidsDone, sortedItems, nextTray, Grid, type StepProps, type Snap, type Station } from "./shared";
 
 const fileToDataUrl = (f: File) =>
   new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
 
 /* ---------------- HUID ---------------- */
+
+// Short audible confirmation so staff can keep their eyes on the piece.
+let audio: AudioContext | null = null;
+function beep(ok: boolean) {
+  try {
+    audio ??= new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = ok ? 1200 : 220; o.type = ok ? "sine" : "square";
+    g.gain.value = 0.08; o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + (ok ? 0.08 : 0.18));
+  } catch { /* no audio — silent */ }
+}
+
 export function HuidStep({ snap, run, refresh, locked, go }: StepProps) {
   const items = sortedItems(snap);
   const byComp = new Map(items.map((i) => [i.compartment_no, i]));
   const [sel, setSel] = useState<number | null>(() => items.find((i) => !huidsDone(snap, i))?.compartment_no ?? items[0]?.compartment_no ?? null);
   const matched = items.filter((i) => huidsDone(snap, i)).length;
+  const allDone = items.length > 0 && matched === items.length;
   const item = sel != null ? byComp.get(sel) : undefined;
+  const current = item ? snap.itemHuids[item.id] ?? [] : [];
+  const nav = useNavigate();
+  const { sessions } = useTraySessions(snap);
+  const { status } = useSync();
+  const online = status !== "offline";
+
+  // HUIDs typed/picked for the selected compartment but not saved yet.
+  const [picked, setPicked] = useState<string[]>([]);
+  useEffect(() => { setPicked([]); }, [item?.id]);
+  const [text, setText] = useState("");
+  const [bad, setBad] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const finishRef = useRef<HTMLButtonElement>(null);
+  const committing = useRef(false);
+
+  /* The cursor lives in the typing box. Anything that takes focus away (a grid tap,
+     a button) hands it straight back — except other text boxes and dialogs. */
+  const refocus = useCallback(() => {
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el || el.disabled) return;
+      const a = document.activeElement as HTMLElement | null;
+      if (a && a !== el && a !== document.body && (a.matches("input, textarea, select, [contenteditable='true']") || a.closest("[role='dialog'], [role='alertdialog']"))) return;
+      el.focus({ preventScroll: true });
+    });
+  }, []);
+  useEffect(() => { refocus(); }, [sel, refocus]);
+  useEffect(() => {
+    window.addEventListener("focus", refocus);
+    return () => window.removeEventListener("focus", refocus);
+  }, [refocus]);
+
   const next = (after: number) => (items.find((i) => i.compartment_no > after && !huidsDone(snap, i)) ?? items.find((i) => i.compartment_no !== after && !huidsDone(snap, i)))?.compartment_no ?? null;
+  const advance = (after: number) => {
+    const n = next(after);
+    if (n != null) return setSel(n);
+    const t = nextTray(sessions, snap.session.id, (s) => s.matched < s.total);
+    if (t) {
+      toast.success(`Tray ${snap.tray.tray_code} HUIDs done → Tray ${t.code}`);
+      void nav({ to: "/station/$sessionId", params: { sessionId: t.id }, search: { step: "huid" } });
+      return;
+    }
+    setSel(null);
+    requestAnimationFrame(() => finishRef.current?.focus());
+  };
+
+  const fail = (msg: string) => {
+    beep(false); setBad(true); toast.error(msg);
+    setTimeout(() => setBad(false), 600);
+    requestAnimationFrame(() => inputRef.current?.select());
+  };
+
+  const commit = async (hs: string[]) => {
+    if (!item || locked || committing.current) return;
+    if (hs.length !== item.pcs || new Set(hs).size !== hs.length) return fail("Each HUID only once per tag");
+    committing.current = true;
+    try {
+      await run("assign_item_huids", { p_item: item.id, p_huids: hs }, `HUID ${snap.tray.tray_code}-${item.compartment_no}`, item.id);
+      beep(true);
+      toast.success(`${snap.tray.tray_code}-${pad(item.compartment_no)} → ${hs.join(", ")}`);
+      setPicked([]);
+      advance(item.compartment_no);
+    } catch (e) { fail(errMsg(e)); } finally { committing.current = false; refocus(); }
+  };
+
+  /** Same checks as before: format, not twice on this tag, not on another product, not used anywhere else. */
+  const check = async (h: string): Promise<string | null> => {
+    if (!validHuid(h)) return "HUID must be 6 letters/digits";
+    if (picked.includes(h)) return "Same HUID twice on one tag";
+    const local = snap.pool.find((p) => p.huid === h);
+    if (local?.assigned_item_id) return `${h} is already on another product`;
+    if (!local && online) {
+      const { data } = await db.rpc("check_huids", { p_huids: [h] });
+      if (data?.length) return `${h} already exists (lot ${data[0].lot_no})`;
+    }
+    return null;
+  };
+
+  /** Add one HUID to the next empty slot; save the tag as soon as every slot is filled. */
+  const add = async (raw: string, fromPool = false) => {
+    if (locked) return;
+    if (!item) return fail("Tap a compartment first");
+    if (current.length === item.pcs) return fail(`${snap.tray.tray_code}-${pad(item.compartment_no)} already has its HUIDs — tap Change HUIDs to redo`);
+    const h = normHuid(raw);
+    const err = fromPool ? (picked.includes(h) ? "Same HUID twice on one tag" : null) : await check(h);
+    if (err) return fail(err);
+    if (!fromPool && hasConfusable(h)) toast.warning("Check 0/O, 1/I, 5/S, 8/B, 2/Z");
+    setText("");
+    const nextPicked = [...picked, h];
+    if (nextPicked.length >= item.pcs) await commit(nextPicked.slice(0, item.pcs));
+    else { beep(true); setPicked(nextPicked); refocus(); }
+  };
+
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") { e.preventDefault(); void add(text); }
+    else if (e.key === "Escape") { e.preventDefault(); setText(""); }
+    else if (e.key === "Backspace" && !text && picked.length) { e.preventDefault(); setPicked(picked.slice(0, -1)); }
+  };
+
+  const slot = item ? Math.min(picked.length + 1, item.pcs) : 0;
+  const itemDone = !!item && current.length === item.pcs;
+
   return <div className="space-y-4">
-    <TraySwitcher snap={snap} step="huid" />
-    <HuidPool snap={snap} refresh={refresh} locked={locked} />
-    <BulkEntry snap={snap} run={run} locked={locked} />
+    {/* TOP: grid + typing box. Everything else sits below. */}
     <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_1fr]">
-      <div className="space-y-3">
+      <div className="order-2 space-y-3 lg:order-1">
         <p className="num text-lg font-bold">HUIDs {matched} / {items.length}</p>
-        <Grid snap={snap} selected={sel} onTap={(n) => byComp.has(n) && setSel(n)}
+        <Grid snap={snap} selected={sel} onTap={(n) => { if (byComp.has(n)) setSel(n); refocus(); }}
           stateOf={(n) => { const i = byComp.get(n); return !i ? "empty" : i.hold_flag ? "hold" : huidsDone(snap, i) ? "huid" : "loaded"; }}
           sub={(n) => { const i = byComp.get(n); if (!i) return null; const hs = (snap.itemHuids[i.id] ?? []).join(" ") || `${i.pcs} HUID${i.pcs === 1 ? "" : "s"}`; return (<><span className="max-w-full truncate">{hs}</span><span className="num max-w-full truncate text-[10px] font-medium text-muted-foreground">{i.net_weight != null ? fmt3(i.net_weight) : "-"}</span></>); }} />
         <Legend only={["loaded", "huid", "hold"]} />
-        {items.length > 0 && matched === items.length && <Button className="h-16 w-full text-xl" onClick={() => go("finish")}>Next: Finish →</Button>}
       </div>
-      <div>{item ? <div className="space-y-3">
-        <h3 className="num text-3xl font-extrabold">{snap.tray.tray_code}-{pad(item.compartment_no)} · {item.pcs} pcs</h3>
-        <HuidPicker key={item.id + (snap.itemHuids[item.id]?.join() ?? "")} item={item} snap={snap} locked={locked} run={run} onDone={() => setSel(next(item.compartment_no))} />
-      </div> : <p className="p-4 text-muted-foreground">{items.length ? "Every product has its HUIDs." : "Load the tray first."}</p>}</div>
+      <section className="order-1 space-y-2 lg:order-2">
+        <h3 className="num text-3xl font-extrabold">
+          {item ? <>{snap.tray.tray_code}-{pad(item.compartment_no)} · {itemDone ? "done" : `HUID ${slot} of ${item.pcs}`}</> : allDone ? "All HUIDs done" : "Tap a compartment"}
+        </h3>
+        <Input ref={inputRef} autoFocus aria-label="Type HUID and press Enter"
+          className={cn("num h-20 text-4xl font-bold uppercase tracking-widest", bad && "border-destructive bg-destructive/10")}
+          maxLength={6} placeholder="ABC123" disabled={locked} value={text}
+          autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="characters" enterKeyHint="done"
+          onChange={(e) => setText(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+          onKeyDown={onKey} onBlur={refocus} />
+        <p className="text-sm text-muted-foreground">Enter saves · Backspace on an empty box undoes the last HUID · Esc clears</p>
+        {item && (picked.length > 0 || itemDone) && (
+          <div className="num flex flex-wrap gap-2 text-xl font-bold">
+            {(itemDone ? current : picked).map((h) => <span key={h} className={cn("rounded-lg px-3 py-1", itemDone ? "bg-success text-success-foreground" : "bg-primary text-primary-foreground")}>{h}</span>)}
+          </div>
+        )}
+      </section>
     </div>
+
+    {allDone && <Button ref={finishRef} className="h-16 w-full text-xl" onClick={() => go("finish")}>Next: Finish →</Button>}
+    <TraySwitcher snap={snap} step="huid" />
+
+    {item && <HuidPicker key={item.id} item={item} snap={snap} locked={locked} run={run} picked={picked}
+      onRemove={(i) => { setPicked(picked.filter((_, j) => j !== i)); refocus(); }}
+      onPick={(h) => void add(h, true)} onSet={(hs) => void commit(hs)} onDone={() => advance(item.compartment_no)} />}
+
+    <details className="rounded-xl border-2 bg-card">
+      <summary className="cursor-pointer p-3 font-bold">Bulk entry — paste many HUIDs at once</summary>
+      <div className="px-3"><BulkEntry snap={snap} run={run} locked={locked} /></div>
+    </details>
+    <HuidPool snap={snap} refresh={refresh} locked={locked} />
   </div>;
 }
 
@@ -76,8 +215,7 @@ function BulkEntry({ snap, run, locked }: { snap: Snap; run: Station["run"]; loc
       toast.success("Bulk HUIDs saved"); setText(""); setReview(false); setCommitted([]);
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
-  return <section className="space-y-3 border-y py-4">
-    <h3 className="text-xl font-bold">Bulk entry</h3>
+  return <section className="space-y-3 pb-4">
     <textarea aria-label="Bulk HUIDs" className="num min-h-28 w-full rounded-md border-2 bg-background p-3 text-lg uppercase" placeholder="Paste or scan HUIDs" disabled={locked || busy} value={text} onChange={(e) => { setText(e.target.value); setReview(false); setCommitted([]); }} />
     <Button variant="outline" className="h-12" disabled={locked || busy || !tokens.length} onClick={() => setReview(true)}>Review matches</Button>
     {review && <div className="space-y-2">
@@ -89,14 +227,14 @@ function BulkEntry({ snap, run, locked }: { snap: Snap; run: Station["run"]; loc
   </section>;
 }
 
-/* HUID matching for one compartment — weight suggestions + search + manual. */
-function HuidPicker({ item, snap, locked, run, onDone }: { item: Item; snap: Snap; locked: boolean; run: Station["run"]; onDone: () => void }) {
+/* Selecting for one compartment — weight suggestions + pool search. Typing lives in HuidStep. */
+function HuidPicker({ item, snap, locked, run, picked, onRemove, onPick, onSet, onDone }: {
+  item: Item; snap: Snap; locked: boolean; run: Station["run"]; picked: string[];
+  onRemove: (i: number) => void; onPick: (h: string) => void; onSet: (hs: string[]) => void; onDone: () => void;
+}) {
   const { status } = useSync();
   const current = snap.itemHuids[item.id] ?? [];
-  const [picked, setPicked] = useState<string[]>(current);
   const [q, setQ] = useState("");
-  const [manual, setManual] = useState("");
-  const committing = useRef(false);
   const free = useMemo(() => snap.pool.filter((p) => !p.assigned_item_id), [snap.pool]);
   const online = status !== "offline";
   const [suggestions, setSuggestions] = useState<string[][]>([]);
@@ -120,34 +258,6 @@ function HuidPicker({ item, snap, locked, run, onDone }: { item: Item; snap: Sna
     return src.filter((h) => !picked.includes(h));
   }, [found, free, q, picked]);
 
-  const commit = async (h: string[]) => {
-    if (locked || committing.current || h.length !== item.pcs || new Set(h).size !== h.length) return;
-    committing.current = true;
-    try {
-    await run("assign_item_huids", { p_item: item.id, p_huids: h }, `HUID ${snap.tray.tray_code}-${item.compartment_no}`, item.id);
-    toast.success(`${snap.tray.tray_code}-${pad(item.compartment_no)} → ${h.join(", ")}`);
-    onDone();
-    } catch (e) { toast.error(errMsg(e)); } finally { committing.current = false; }
-  };
-  const pick = (h: string) => {
-    if (locked || committing.current || picked.includes(h)) return;
-    const nextP = [...picked, h];
-    if (nextP.length >= item.pcs) void commit(nextP.slice(0, item.pcs)); else setPicked(nextP);
-  };
-  const addManual = async () => {
-    const h = normHuid(manual);
-    if (!validHuid(h)) return toast.error("HUID must be 6 letters/digits");
-    if (picked.includes(h)) return toast.error("Same HUID twice on one tag");
-    const local = snap.pool.find((p) => p.huid === h);
-    if (local?.assigned_item_id) return toast.error("Already used on another product");
-    if (!local && status !== "offline") {
-      const { data } = await db.rpc("check_huids", { p_huids: [h] });
-      if (data?.length) return toast.error(`${h} already exists (lot ${data[0].lot_no})`);
-    }
-    if (hasConfusable(h)) toast.warning("Check 0/O, 1/I, 5/S, 8/B, 2/Z");
-    setManual(""); pick(h);
-  };
-
   if (current.length === item.pcs) return (
     <div className="space-y-2 rounded-lg bg-success p-3 text-success-foreground">
       <div className="flex items-center gap-2 text-lg font-bold"><CheckCircle2 className="h-6 w-6" /> {current.join(" + ")}</div>
@@ -162,7 +272,7 @@ function HuidPicker({ item, snap, locked, run, onDone }: { item: Item; snap: Sna
     <div className="space-y-3 border-t-2 pt-3">
       <div className="flex gap-2">
         {Array.from({ length: item.pcs }, (_, i) => (
-          <button key={i} type="button" onClick={() => setPicked(picked.filter((_, j) => j !== i))}
+          <button key={i} type="button" onClick={() => picked[i] && onRemove(i)}
             className={cn("num h-14 flex-1 rounded-lg border-2 text-xl font-bold", picked[i] ? "border-primary bg-primary text-primary-foreground" : "border-dashed bg-background text-muted-foreground")}>
             {picked[i] ? `${picked[i]} ✕` : `HUID ${i + 1}`}
           </button>
@@ -173,7 +283,7 @@ function HuidPicker({ item, snap, locked, run, onDone }: { item: Item; snap: Sna
           <div className="mb-1 text-sm font-bold uppercase text-muted-foreground">Best weight match</div>
           <div className="grid gap-2 sm:grid-cols-3">
             {suggestions.map((hs) => (
-              <button key={hs.join()} type="button" disabled={locked} onClick={() => void commit(hs)}
+              <button key={hs.join()} type="button" disabled={locked} onClick={() => onSet(hs)}
                 className="rounded-lg border-2 border-primary bg-background p-2 text-left active:bg-accent">
                 {hs.map((h) => <div key={h} className="num text-xl font-bold tracking-wider">{h}</div>)}
               </button>
@@ -181,28 +291,19 @@ function HuidPicker({ item, snap, locked, run, onDone }: { item: Item; snap: Sna
           </div>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
       <section className="space-y-2">
-      <h3 className="font-bold">Search / pick from pool</h3>
-      <Input className="num h-12 text-lg uppercase" placeholder="Search HUID (type any part)" value={q} onChange={(e) => setQ(e.target.value.toUpperCase())} />
-      <div className="grid max-h-[22rem] gap-2 overflow-auto xl:grid-cols-2">
-        {list.map((h) => (
-          <button key={h} type="button" disabled={locked} onClick={() => pick(h)}
-            className="num flex flex-col items-start rounded-lg border-2 bg-background p-2 text-left active:bg-accent">
-            <span className="text-xl font-bold tracking-wider">{h}</span>
-          </button>
-        ))}
-        {list.length === 0 && <p className="col-span-full p-3 text-center text-muted-foreground">No free HUIDs{q ? " match" : " left"}.</p>}
-      </div>
-      </section>
-      <section className="space-y-2">
-        <h3 className="font-bold">Type HUID directly</h3>
-        <div className="flex flex-wrap gap-2">
-          <Input className="num h-12 min-w-0 uppercase" maxLength={6} placeholder="ABC123" disabled={locked} value={manual} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addManual(); } }} onChange={(e) => setManual(e.target.value.toUpperCase())} />
-          <Button className="h-12" variant="outline" disabled={locked || !manual.trim()} onClick={() => void addManual()}>Add</Button>
+        <h3 className="font-bold">Search / pick from pool</h3>
+        <Input className="num h-12 text-lg uppercase" placeholder="Search HUID (type any part)" value={q} onChange={(e) => setQ(e.target.value.toUpperCase())} />
+        <div className="grid max-h-[22rem] gap-2 overflow-auto sm:grid-cols-2 xl:grid-cols-4">
+          {list.map((h) => (
+            <button key={h} type="button" disabled={locked} onClick={() => onPick(h)}
+              className="num flex flex-col items-start rounded-lg border-2 bg-background p-2 text-left active:bg-accent">
+              <span className="text-xl font-bold tracking-wider">{h}</span>
+            </button>
+          ))}
+          {list.length === 0 && <p className="col-span-full p-3 text-center text-muted-foreground">No free HUIDs{q ? " match" : " left"}.</p>}
         </div>
       </section>
-      </div>
     </div>
   );
 }

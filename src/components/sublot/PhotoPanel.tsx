@@ -13,7 +13,7 @@ export function PhotoPanel({ sublot, isMgr, onChange }: { sublot: any; isMgr: bo
     queryKey: ["photo-panel", id],
     queryFn: async () => {
       const [it, ph] = await Promise.all([
-        db.from("items").select("id,sequence,compartment_no,ser_no,photo_filename,photo_url,photo_skipped_at,photo_skip_reason,photo_delivered_at, tray_sessions(trays(tray_code))").eq("sublot_id", id).is("deleted_at", null).order("sequence"),
+        db.from("items").select("id,sequence,compartment_no,ser_no,photo_filename,photo_url,photo_skipped_at,photo_skip_reason,photo_delivered_at, tray_sessions(tray_label)").eq("sublot_id", id).is("deleted_at", null).order("sequence"),
         db.from("user_roles").select("user_id, profiles:user_id(name)").eq("role", "photo"),
       ]);
       return { items: it.data ?? [], photographers: ph.data ?? [] };
@@ -67,7 +67,7 @@ export function PhotoPanel({ sublot, isMgr, onChange }: { sublot: any; isMgr: bo
           <h3 className="font-bold text-destructive">PHOTO GAPS</h3>
           <p className="text-sm text-muted-foreground">Clear a gap by sending the sublot back for a re-shoot, or unseal it and remove the item.</p>
           <table className="num w-full text-sm"><tbody>{gaps.map((i: any) => (
-            <tr key={i.id} className="border-t"><td className="p-1">#{i.sequence}</td><td>{i.tray_sessions?.trays?.tray_code}-{String(i.compartment_no).padStart(2, "0")}</td><td>{i.photo_filename}</td>
+            <tr key={i.id} className="border-t"><td className="p-1">#{i.sequence}</td><td>{i.tray_sessions?.tray_label}-{String(i.compartment_no).padStart(2, "0")}</td><td>{i.photo_filename}</td>
               <td className="font-sans">{i.photo_skip_reason}</td><td className="font-sans text-xs">{new Date(i.photo_skipped_at).toLocaleString()}</td></tr>
           ))}</tbody></table>
         </section>
@@ -77,7 +77,7 @@ export function PhotoPanel({ sublot, isMgr, onChange }: { sublot: any; isMgr: bo
         <table className="num w-full text-sm">
           <thead className="bg-muted text-left font-sans"><tr><th className="p-2">Seq</th><th>Pos</th><th>Tag</th><th>Filename</th><th>Status</th></tr></thead>
           <tbody>{items.map((i: any) => (
-            <tr key={i.id} className="border-t"><td className="p-2">{i.sequence}</td><td>{i.tray_sessions?.trays?.tray_code}-{String(i.compartment_no).padStart(2, "0")}</td><td>{i.ser_no}</td><td>{i.photo_filename}</td>
+            <tr key={i.id} className="border-t"><td className="p-2">{i.sequence}</td><td>{i.tray_sessions?.tray_label}-{String(i.compartment_no).padStart(2, "0")}</td><td>{i.ser_no}</td><td>{i.photo_filename}</td>
               <td className={`font-sans font-bold ${status(i) === "done" ? "text-success" : status(i) === "skipped" ? "text-destructive" : "text-muted-foreground"}`}>{status(i)}{i.photo_delivered_at ? " · in ERP" : ""}</td></tr>
           ))}</tbody>
         </table>

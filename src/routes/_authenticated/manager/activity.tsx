@@ -56,13 +56,13 @@ function Activity() {
     queryKey: ["activity-items", sublotId],
     queryFn: async () => {
       const [it, ev] = await Promise.all([
-        db.from("items").select("id,compartment_no,gross_weight,less_weight,net_weight,pcs,created_by,created_at,weighed_by,weighed_at, tray_sessions(trays(tray_code)), item_huids(removed_at,created_by,created_at, huid_pool(huid))").eq("sublot_id", sublotId).is("deleted_at", null),
+        db.from("items").select("id,compartment_no,gross_weight,less_weight,net_weight,pcs,created_by,created_at,weighed_by,weighed_at, tray_sessions(tray_label), item_huids(removed_at,created_by,created_at, huid_pool(huid))").eq("sublot_id", sublotId).is("deleted_at", null),
         db.from("station_events").select("item_id,action,user_id,created_at").eq("sublot_id", sublotId).like("action", "moved:%"),
       ]);
       const moves: Record<string, any[]> = {};
       for (const e of ev.data ?? []) (moves[e.item_id] ??= []).push(e);
       return (it.data ?? []).map((i: any) => ({ ...i, moves: moves[i.id] ?? [] }))
-        .sort((a: any, b: any) => a.tray_sessions.trays.tray_code.localeCompare(b.tray_sessions.trays.tray_code) || a.compartment_no - b.compartment_no);
+        .sort((a: any, b: any) => (a.tray_sessions?.tray_label ?? "").length - (b.tray_sessions?.tray_label ?? "").length || (a.tray_sessions?.tray_label ?? "").localeCompare(b.tray_sessions?.tray_label ?? "") || a.compartment_no - b.compartment_no);
     },
   });
 
@@ -70,7 +70,7 @@ function Activity() {
     enabled: tab === "log",
     queryKey: ["activity-log", sublot, user],
     queryFn: async () => {
-      let q = db.from("station_events").select("id,action,station,user_id,created_at,item_id, items(compartment_no, net_weight, tray_sessions(trays(tray_code))), sublots(sublot_no, lots(lot_no))").order("created_at", { ascending: false }).limit(500);
+      let q = db.from("station_events").select("id,action,station,user_id,created_at,item_id, items(compartment_no, net_weight, tray_sessions(tray_label)), sublots(sublot_no, lots(lot_no))").order("created_at", { ascending: false }).limit(500);
       if (sublot) q = q.eq("sublot_id", sublot);
       if (user) q = q.eq("user_id", user);
       return (await q).data ?? [];
@@ -114,7 +114,7 @@ function Activity() {
                 const h = i.item_huids.filter((x: any) => !x.removed_at);
                 return (
                   <tr key={i.id} className="border-t align-top">
-                    <td className="num p-2 font-bold">{i.tray_sessions.trays.tray_code}-{String(i.compartment_no).padStart(2, "0")}</td>
+                    <td className="num p-2 font-bold">{i.tray_sessions?.tray_label ?? "—"}-{String(i.compartment_no).padStart(2, "0")}</td>
                     <td className="num">{fmt3(i.net_weight)} <span className="text-muted-foreground">({fmt3(i.gross_weight)} / {fmt3(i.less_weight)})</span></td>
                     <td className="num">{i.pcs}</td>
                     <td>{who(i.created_by)}<div className="text-xs text-muted-foreground">{t(i.created_at)}</div></td>
@@ -148,7 +148,7 @@ function Activity() {
                     <td className="font-semibold">{who(e.user_id)}</td>
                     <td>{describe(e.action)}</td>
                     <td className="num">{e.sublots ? `${e.sublots.lots?.lot_no} #${e.sublots.sublot_no}` : "—"}</td>
-                    <td className="num">{e.items ? `${e.items.tray_sessions?.trays?.tray_code}-${String(e.items.compartment_no).padStart(2, "0")}` : ""}</td>
+                    <td className="num">{e.items ? `${e.items.tray_sessions?.tray_label ?? "—"}-${String(e.items.compartment_no).padStart(2, "0")}` : ""}</td>
                   </tr>
                 ))}
                 {log.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">Nothing recorded yet.</td></tr>}

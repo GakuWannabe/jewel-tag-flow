@@ -16,3 +16,10 @@ export const sortedItems = (snap: Snap) => [...snap.items].sort((a, b) => a.comp
 export function Grid({ snap, stateOf, selected, onTap, sub, editMode, onMove }: { snap: Snap; stateOf: (n: number) => CellState; selected?: number | null; onTap: (n: number) => void; sub?: (n: number) => ReactNode; editMode?: boolean; onMove?: (a: number, b: number) => void }) {
   return <TrayGrid rows={snap.tray.rows} columns={snap.tray.columns} trayCode={snap.tray.tray_code} stateOf={stateOf} selected={selected} onTap={onTap} sub={sub} editMode={editMode} onMove={onMove} />;
 }
+
+/** Next tray (in letter order, wrapping) that still needs work at this station. */
+export function nextTray<T extends { id: string }>(sessions: T[], currentId: string, needs: (s: T) => boolean): T | null {
+  const i = sessions.findIndex((s) => s.id === currentId);
+  const order = [...sessions.slice(i + 1), ...sessions.slice(0, Math.max(0, i))];
+  return order.find((s) => s.id !== currentId && needs(s)) ?? null;
+}

@@ -5,7 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/_authenticated/manager/master")({
-  head: () => ({ meta: [{ title: "Master data — Tagging Line" }, { name: "description", content: "Branches, vendors, product types, purities and trays." }] }),
+  head: () => ({ meta: [{ title: "Master data — Tagging Line" }, { name: "description", content: "Branches, vendors, product types and purities." }] }),
   component: Master,
 });
 
@@ -27,11 +27,6 @@ const CONFIGS: MasterConfig[] = [
   { table: "purities", title: "Purities", conflictKey: "purity_label", order: "purity_label",
     refs: [{ table: "sublots", col: "purity_id", label: "sublots" }, { table: "lots", col: "purity_id", label: "lots" }],
     cols: [{ key: "melting", label: "Melting", type: "number", required: true, example: "91.66" }, { key: "purity_label", label: "Purity label", required: true, example: "916" }, { key: "metal", label: "Metal", required: true, example: "GOLD" }, { key: "active", label: "Active", type: "bool" }] },
-  { table: "trays", title: "Trays", conflictKey: "tray_code", order: "tray_code",
-    refs: [{ table: "tray_sessions", col: "tray_id", label: "tray sessions" }],
-    duplicate: ["tray_type", "rows", "columns"],
-    cols: [{ key: "tray_code", label: "Letter", required: true, example: "C" }, { key: "tray_type", label: "Type", required: true, example: "SMALL_18" }, { key: "rows", label: "Rows", type: "number", required: true, example: "6" }, { key: "columns", label: "Columns", type: "number", required: true, example: "3" }, { key: "active", label: "Active", type: "bool" }],
-    transform: (r) => ({ ...r, ...(r.rows != null && r.columns != null ? { compartment_count: Number(r.rows) * Number(r.columns) } : {}) }) },
 ];
 
 function Master() {
@@ -45,7 +40,6 @@ function Master() {
         </TabsList>
         {CONFIGS.map((c) => (
           <TabsContent key={c.table} value={c.table}>
-            {c.table === "trays" && <p className="mb-2 text-sm text-muted-foreground">Compartment count is rows × columns. Compartment 1 is top-left with the tray letter facing you; numbering runs row by row.</p>}
             <MasterTable cfg={c} canEdit={canEdit} />
           </TabsContent>
         ))}

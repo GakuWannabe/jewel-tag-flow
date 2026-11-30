@@ -5,12 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Keypad } from "../Keypad";
 import { Legend } from "../TrayGrid";
-import { TraySwitcher } from "../TraySwitcher";
+import { TraySwitcher, useTraySessions } from "../TraySwitcher";
+import { useNavigate } from "@tanstack/react-router";
 import { fmt3, errMsg } from "@/lib/db";
 import { useSync } from "@/lib/offline";
 import { HOLD_LABEL, type HoldFlag, type Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { pad, sortedItems, Grid, type StepProps, type Snap, type Station } from "./shared";
+import { pad, sortedItems, nextTray, Grid, type StepProps, type Snap, type Station } from "./shared";
+
+// Narration carries forward across trays of the same sublot, not just within one tray.
+const narrMemo = new Map<string, string>();
 
 /* ---------------- WEIGH ---------------- */
 export function WeighStep({ snap, run, locked, go }: StepProps) {
@@ -18,6 +22,8 @@ export function WeighStep({ snap, run, locked, go }: StepProps) {
   const byComp = new Map(items.map((i) => [i.compartment_no, i]));
   const firstOpen = items.find((i) => i.gross_weight == null)?.compartment_no ?? items[0]?.compartment_no ?? null;
   const [sel, setSel] = useState<number | null>(firstOpen);
+  const nav = useNavigate();
+  const { sessions } = useTraySessions(snap);
   const started = useRef(false);
   useEffect(() => {
     if (!started.current && !locked && snap.session.station === "loading" && items.length) {
@@ -36,7 +42,7 @@ export function WeighStep({ snap, run, locked, go }: StepProps) {
   const { queue } = useSync();
   const queuedWeight = [...queue].reverse().find((op) => op.fn === "save_weight" && items.some((i) => i.id === op.args.p_item));
   const latest = [...items].filter((i) => i.gross_weight != null).sort((a, b) => (b.weighed_at ?? "").localeCompare(a.weighed_at ?? ""))[0];
-  const carryNarr = typeof queuedWeight?.args.p_narration === "string" ? queuedWeight.args.p_narration : lastNarr.current ?? latest?.narration ?? "";
+  const carryNarr = typeof queuedWeight?.args.p_narration === "string" ? queuedWeight.args.p_narration : lastNarr.current ?? latest?.narration ?? narrMemo.get(snap.sublot.id) ?? "";
 
   return (
     <div className="space-y-4">
@@ -54,7 +60,14 @@ export function WeighStep({ snap, run, locked, go }: StepProps) {
           {allDone && <Button className="h-16 w-full text-xl" onClick={() => go("huid")}>Next: HUID →</Button>}
         </div>
         <div>
-          {item ? <CompartmentPanel key={item.id} item={item} snap={snap} locked={locked} run={run} carryNarr={carryNarr} onDone={(narration) => { lastNarr.current = narration; setSel(next(item.compartment_no)); }} />
+          {item ? <CompartmentPanel key={item.id} item={item} snap={snap} locked={locked} run={run} carryNarr={carryNarr} onDone={(narration) => {
+              lastNarr.current = narration; narrMemo.set(snap.sublot.id, narration);
+              const n = next(item.compartment_no);
+              if (n != null) return setSel(n);
+              const t = nextTray(sessions, snap.session.id, (s) => s.weighed < s.total);
+              if (t) { toast.success(`Tray ${snap.tray.tray_code} weighed → Tray ${t.code}`); void nav({ to: "/station/$sessionId", params: { sessionId: t.id }, search: { step: "weigh" } }); }
+              else setSel(null);
+            }} />
             : <p className="rounded-lg border-2 border-dashed p-8 text-center text-muted-foreground">Every product is weighed.</p>}
         </div>
       </div>

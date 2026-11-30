@@ -18,9 +18,9 @@ export function HuidPanel({ sublot, expectedPieces, canEdit, onDone }: { sublot:
     queryKey: ["pool-locs", sublot.id, assignedIds.join(",")],
     enabled: assignedIds.length > 0,
     queryFn: async () => {
-      const { data } = await db.from("items").select("id,compartment_no,tray_sessions(trays(tray_code))").in("id", assignedIds);
+      const { data } = await db.from("items").select("id,compartment_no,tray_sessions(tray_label)").in("id", assignedIds);
       const m: Record<string, string> = {};
-      for (const i of data ?? []) m[i.id] = `${i.tray_sessions?.trays?.tray_code ?? "?"}-${String(i.compartment_no).padStart(2, "0")}`;
+      for (const i of data ?? []) m[i.id] = `${i.tray_sessions?.tray_label ?? "?"}-${String(i.compartment_no).padStart(2, "0")}`;
       return m;
     },
   });

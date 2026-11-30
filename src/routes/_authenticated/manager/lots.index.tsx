@@ -26,14 +26,13 @@ export function useMasters() {
   return useQuery({
     queryKey: ["masters-all"],
     queryFn: async () => {
-      const [b, v, p, pt, t] = await Promise.all([
+      const [b, v, p, pt] = await Promise.all([
         db.from("branches").select("*").eq("active", true).order("branch_code"),
         db.from("vendors").select("*").eq("active", true).order("code"),
         db.from("purities").select("*").eq("active", true).order("purity_label"),
         db.from("product_types").select("*").eq("active", true).order("base_code"),
-        db.from("trays").select("*").eq("active", true).order("tray_code"),
       ]);
-      return { branches: b.data ?? [], vendors: v.data ?? [], purities: p.data ?? [], productTypes: pt.data ?? [], trays: t.data ?? [] };
+      return { branches: b.data ?? [], vendors: v.data ?? [], purities: p.data ?? [], productTypes: pt.data ?? [] };
     },
   });
 }
@@ -218,7 +217,7 @@ function Lots() {
           <AlertDialogHeader>
             <AlertDialogTitle>Permanently delete lot {del?.lot_no}?</AlertDialogTitle>
             <AlertDialogDescription className="text-base">
-              This erases the lot, all its sublots, weights, HUIDs, tag numbers and photos for good. It cannot be undone. Its trays become free.
+              This erases the lot, all its sublots, weights, HUIDs, tag numbers and photos for good. It cannot be undone.
               <br /><br />Type <b>DELETE</b> to confirm.
             </AlertDialogDescription>
           </AlertDialogHeader>
