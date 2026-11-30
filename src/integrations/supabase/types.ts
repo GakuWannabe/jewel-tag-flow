@@ -1355,47 +1355,72 @@ export type Database = {
       tray_sessions: {
         Row: {
           closed_at: string | null
+          columns: number
           holder_id: string | null
           id: string
+          lot_id: string
           opened_at: string
           opened_by: string | null
+          removed_at: string | null
+          removed_by: string | null
+          rows: number
           station: string
           station_since: string
           status: Database["public"]["Enums"]["session_status"]
           sublot_id: string
-          tray_id: string
+          tray_id: string | null
+          tray_label: string
           updated_at: string | null
           updated_by: string | null
         }
         Insert: {
           closed_at?: string | null
+          columns: number
           holder_id?: string | null
           id?: string
+          lot_id: string
           opened_at?: string
           opened_by?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
+          rows: number
           station?: string
           station_since?: string
           status?: Database["public"]["Enums"]["session_status"]
           sublot_id: string
-          tray_id: string
+          tray_id?: string | null
+          tray_label: string
           updated_at?: string | null
           updated_by?: string | null
         }
         Update: {
           closed_at?: string | null
+          columns?: number
           holder_id?: string | null
           id?: string
+          lot_id?: string
           opened_at?: string
           opened_by?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
+          rows?: number
           station?: string
           station_since?: string
           status?: Database["public"]["Enums"]["session_status"]
           sublot_id?: string
-          tray_id?: string
+          tray_id?: string | null
+          tray_label?: string
           updated_at?: string | null
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "tray_sessions_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "lots"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "tray_sessions_sublot_id_fkey"
             columns: ["sublot_id"]
@@ -1553,9 +1578,15 @@ export type Database = {
     Functions: {
       _do_seal: { Args: { p_sublot: string }; Returns: number }
       _is_service: { Args: never; Returns: boolean }
+      _next_tray_label: { Args: { p_lot: string }; Returns: string }
       _require_editable: { Args: { _sublot: string }; Returns: undefined }
       _require_worker: { Args: never; Returns: undefined }
       _seal_blocker: { Args: { p_sublot: string }; Returns: string }
+      _tray_label: { Args: { n: number }; Returns: string }
+      add_tray: {
+        Args: { p_columns: number; p_rows: number; p_sublot: string }
+        Returns: string
+      }
       assign_item_huids: {
         Args: { p_huids: string[]; p_item: string }
         Returns: undefined
@@ -1672,10 +1703,6 @@ export type Database = {
         Returns: undefined
       }
       move_item: { Args: { p_item: string; p_to: number }; Returns: undefined }
-      open_tray_session: {
-        Args: { p_sublot: string; p_tray: string }
-        Returns: string
-      }
       override_variance: {
         Args: { p_reason: string; p_sublot: string }
         Returns: undefined
@@ -1683,6 +1710,11 @@ export type Database = {
       refresh_photo_status: { Args: { p_sublot: string }; Returns: string }
       remove_item: {
         Args: { p_item: string; p_reason: string }
+        Returns: undefined
+      }
+      remove_tray: { Args: { p_session: string }; Returns: undefined }
+      resize_tray: {
+        Args: { p_columns: number; p_rows: number; p_session: string }
         Returns: undefined
       }
       save_weight: {
