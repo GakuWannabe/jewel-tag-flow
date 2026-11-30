@@ -13,7 +13,8 @@ export const Route = createFileRoute("/api/public/batches/$sublotId/photos")({
         const { data: items, error } = await g.admin.from("items").select("sequence,ser_no,photo_filename,photo_url,photo_delivered_at")
           .eq("sublot_id", params.sublotId).is("deleted_at", null).not("photo_url", "is", null).order("sequence");
         if (error) return json({ error: error.message }, 500);
-        const list = items ?? [];
+        // only photos already renamed to their ERP filename (tagged items)
+        const list = (items ?? []).filter((i: any) => i.photo_filename && i.photo_url === `${params.sublotId}/${i.photo_filename}`);
         const { data: signed } = list.length
           ? await g.admin.storage.from(PHOTO_BUCKET).createSignedUrls(list.map((i: any) => i.photo_url), 600)
           : { data: [] };

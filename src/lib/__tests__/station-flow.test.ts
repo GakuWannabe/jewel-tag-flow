@@ -18,6 +18,15 @@ describe("staff tray rules", () => {
   it("a fresh lot still gets 6x3 and 4x3", () => {
     expect(chips([])).toEqual([{ rows: 6, columns: 3 }, { rows: 4, columns: 3 }]);
   });
+  const load = loadFunction("src/components/station/steps/LoadStep.tsx", "parseLoadCommand", "/* ---------------- LOAD");
+  it("load box: empty Enter moves on, numbers toggle, ranges and 'all' fill", () => {
+    expect(load("", 18)).toEqual({ kind: "next" });
+    expect(load("7", 18)).toEqual({ kind: "toggle", n: 7 });
+    expect(load("12-3", 18)).toEqual({ kind: "range", from: 3, to: 12 });
+    expect(load("ALL", 18)).toEqual({ kind: "all" });
+    expect(load("19", 18).kind).toBe("error");
+    expect(load("x", 18).kind).toBe("error");
+  });
   const done = loadFunction("src/routes/_authenticated/station/$sessionId.tsx", "doneMap", "function SessionScreen");
   it("weighing finishes independently of HUID assignment", () => {
     expect(done({ items: [{ id: "pair", pcs: 2, gross_weight: 10 }], itemHuids: {}, session: { status: "loaded" } })).toEqual({ load: true, weigh: true, huid: false, finish: false });

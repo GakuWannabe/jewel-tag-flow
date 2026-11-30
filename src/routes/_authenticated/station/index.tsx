@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell, StatusBadge } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
@@ -101,6 +101,14 @@ function StationPick() {
     return { trays: rows, chips: trayChips(lotTs.data ?? []) };
   }
   const editable = !!picked && EDITABLE.includes(picked.status);
+  // keyboard: land on the first unfinished tray (Enter opens it), or on the first size chip (Enter adds a tray)
+  const firstTrayRef = useRef<HTMLButtonElement>(null);
+  const firstChipRef = useRef<HTMLButtonElement>(null);
+  const focusTrayId = (trays.data?.trays ?? []).find((t: any) => t.loaded === 0 || t.weighed < t.loaded || t.matched < t.loaded)?.id ?? trays.data?.trays?.[0]?.id;
+  useEffect(() => {
+    if (!picked || !trays.data || editing || custom) return;
+    (firstTrayRef.current ?? firstChipRef.current)?.focus();
+  }, [picked, trays.data, editing, custom]);
 
   const open = (t: any) => void nav({ to: "/station/$sessionId", params: { sessionId: t.id }, search: { step: t.weighed > 0 ? "weigh" : "load" } });
   const add = async (rows: number, columns: number) => {
@@ -128,7 +136,7 @@ function StationPick() {
     if (!confirm(`Close sublot ${s.lots.lot_no} #${s.sublot_no}? All trays must be weighed.`)) return;
     try {
       const pass = await rpc<boolean>("close_sublot", { p_sublot: s.id });
-      if (pass) toast.success("Check passed — sealed and sent to tagging");
+      if (pass) toast.success("Check passed — sent to the photographer and the tagging bot");
       else toast.error("Check failed — call manager.", { duration: 20000 });
       refetch(); setPicked(null);
     } catch (e) { toast.error(errMsg(e)); }
@@ -138,7 +146,8 @@ function StationPick() {
     <AppShell title={picked ? `${picked.lots.lot_no} · #${picked.sublot_no}` : "Tray station"} back="/app">
       {!picked ? (
         <div className="space-y-3">
-          <Input autoFocus className="num h-16 text-2xl uppercase" placeholder="Lot number on packet" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input autoFocus className="num h-16 text-2xl uppercase" placeholder="Lot number on packet ⏎" value={q} enterKeyHint="go" onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && list.length) { e.preventDefault(); setPicked(list[0]); } }} />
           {list.map((s: any) => (
             <button key={s.id} onClick={() => setPicked(s)} className="flex w-full items-center gap-3 rounded-xl border-2 bg-card p-4 text-left active:bg-accent">
               <span className="num text-2xl font-bold">{s.lots.lot_no}</span>
@@ -174,7 +183,7 @@ function StationPick() {
                     </div>
                   ) : (
                     <div className="flex">
-                      <button className="flex-1 p-3 text-left active:bg-accent" onClick={() => open(t)}>
+                      <button ref={t.id === focusTrayId ? firstTrayRef : undefined} className="flex-1 p-3 text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-ring active:bg-accent" onClick={() => open(t)}>
                         <div className="flex items-baseline gap-2"><span className="text-5xl font-extrabold">{t.tray_label}</span><span className="num text-lg text-muted-foreground">{t.rows}×{t.columns}</span></div>
                         <div className="num text-sm">{t.loaded} loaded · {t.weighed} weighed · {t.matched} HUIDs</div>
                       </button>
@@ -191,8 +200,8 @@ function StationPick() {
             <section className="space-y-3 rounded-xl border-2 bg-card p-4">
               <h2 className="text-xl font-extrabold">Add tray{!online && <span className="ml-2 text-base font-semibold text-destructive">Needs internet</span>}</h2>
               <div className="flex flex-wrap gap-2">
-                {(trays.data?.chips ?? trayChips([])).map((c) => (
-                  <Button key={`${c.rows}x${c.columns}`} className="num h-16 min-w-24 text-2xl font-extrabold" disabled={busy || !online} onClick={() => void add(c.rows, c.columns)}>
+                {(trays.data?.chips ?? trayChips([])).map((c, i) => (
+                  <Button ref={i === 0 ? firstChipRef : undefined} key={`${c.rows}x${c.columns}`} className="num h-16 min-w-24 text-2xl font-extrabold" disabled={busy || !online} onClick={() => void add(c.rows, c.columns)}>
                     + {c.rows}×{c.columns}
                   </Button>
                 ))}

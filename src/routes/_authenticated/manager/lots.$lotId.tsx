@@ -207,7 +207,10 @@ function SublotForm({ m: m0, lot, lotId, subs, remaining, onClose, onSaved }: {
         if (error) throw error;
         const { error: e2 } = await db.from("sublot_targets").insert({ sublot_id: s.id, declared_tags: Number(f.tags), declared_pieces: Number(f.pieces), declared_net_weight: Number(f.net) });
         if (e2) throw e2;
-        toast.success(`Sublot ${next} saved as a draft`);
+        // straight to the tray station — issued only once its targets are saved
+        const { error: e3 } = await db.from("sublots").update({ status: "issued" }).eq("id", s.id);
+        if (e3) throw e3;
+        toast.success(`Sublot ${next} created and sent to staff`);
       }
       onSaved();
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }

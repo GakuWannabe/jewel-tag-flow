@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { useStation } from "@/lib/station";
 import type { Item } from "@/lib/types";
 import { TrayGrid, type CellState } from "../TrayGrid";
@@ -22,4 +22,27 @@ export function nextTray<T extends { id: string }>(sessions: T[], currentId: str
   const i = sessions.findIndex((s) => s.id === currentId);
   const order = [...sessions.slice(i + 1), ...sessions.slice(0, Math.max(0, i))];
   return order.find((s) => s.id !== currentId && needs(s)) ?? null;
+}
+
+/**
+ * Keyboard-first stations: when nothing that handles Enter itself has focus
+ * (no text box, button or link), Enter runs the step's main action — so every
+ * Enter moves the work forward, on a PC keyboard or a phone's Go key.
+ */
+export function useEnterKey(enabled: boolean, action: () => void) {
+  const ref = useRef(action);
+  ref.current = action;
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.defaultPrevented || e.repeat || e.isComposing) return;
+      const a = document.activeElement as HTMLElement | null;
+      if (a && a !== document.body && a.matches("input, textarea, select, button, a, summary, [contenteditable='true'], [role='button']")) return;
+      if (document.querySelector("[role='dialog'], [role='alertdialog']")) return;
+      e.preventDefault();
+      ref.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enabled]);
 }

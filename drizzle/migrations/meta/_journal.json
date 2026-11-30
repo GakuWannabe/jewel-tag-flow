@@ -127,6 +127,13 @@
       "when": 1796083200001,
       "tag": "0017_run_pending_sublot_trays",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796083260001,
+      "tag": "0018_close_sends_to_photography",
+      "breakpoints": true
     }
   ]
 }
