@@ -20,7 +20,7 @@ export async function loadBatch(client: any, sublotId: string) {
   if (error || !sublot) throw new Error("Sublot not found");
   const { data: items } = await client
     .from("items")
-    .select("*, tray_sessions(trays(tray_code)), item_huids(position, removed_at, huid_pool(huid))")
+    .select("*, tray_sessions(tray_label), item_huids(position, removed_at, huid_pool(huid))")
     .eq("sublot_id", sublotId)
     .is("deleted_at", null)
     .order("sequence", { ascending: true });
@@ -53,7 +53,7 @@ export async function loadBatch(client: any, sublotId: string) {
       type: i.type,
       ic: i.ic,
       expected_ser_no: i.ser_no,
-      tray_code: i.tray_sessions?.trays?.tray_code,
+      tray_code: i.tray_sessions?.tray_label,
       compartment_no: i.compartment_no,
       photo_filename: i.photo_filename ?? null,
       has_photo: !!i.photo_url,
@@ -85,4 +85,25 @@ export function fieldValue(field: string, row: BotRow, item: any): string | numb
     case "imgyesno": return row.has_photo ? "TRUE" : "FALSE";
     default: return null;
   }
+}
+
+/**
+ * One distinct HUID set per tag. The bot refuses a bad batch too, but the
+ * server never hands one out: a batch once reached the ERP with every item
+ * under the same HUID and the lot had to be redone by hand.
+ */
+export function huidProblems(rows: BotRow[]): string[] {
+  const seen = new Map<string, number>();
+  const out: string[] = [];
+  for (const r of rows) {
+    const tag = `#${r.sequence} ${r.tray_code ?? ""}-${String(r.compartment_no).padStart(2, "0")}`;
+    if (r.huids.length !== r.pcs) out.push(`${tag}: ${r.huids.length} HUID(s) for ${r.pcs} pcs`);
+    if (new Set(r.huids).size !== r.huids.length) out.push(`${tag}: the same HUID twice on one tag`);
+    for (const h of r.huids) {
+      const first = seen.get(h);
+      if (first == null) seen.set(h, r.sequence);
+      else if (first !== r.sequence) out.push(`${tag}: ${h} is also on #${first}`);
+    }
+  }
+  return out;
 }

@@ -17,7 +17,7 @@ function Wip() {
     queryKey: ["wip"],
     queryFn: async () => {
       const [s, p, c] = await Promise.all([
-        db.from("tray_sessions").select("*, trays(tray_code), sublots(id,sublot_no,status, lots(lot_no))").neq("status", "cleared").order("station_since"),
+        db.from("tray_sessions").select("*, sublots(id,sublot_no,status, lots(lot_no))").neq("status", "cleared").order("station_since"),
         db.from("profiles").select("id,name"),
         db.from("sync_conflicts").select("*").is("resolved_at", null).order("created_at", { ascending: false }),
       ]);
@@ -59,7 +59,7 @@ function Wip() {
                 <tr key={s.id} className={`border-t ${old ? "bg-destructive/15 font-bold" : ""}`}>
                   <td className="num p-2">{s.sublots.lots.lot_no}</td>
                   <td><Link to="/manager/sublot/$id" params={{ id: s.sublots.id }} className="underline">#{s.sublots.sublot_no}</Link></td>
-                  <td className="text-xl font-extrabold">{s.trays.tray_code}</td>
+                  <td className="text-xl font-extrabold">{s.tray_label}</td>
                   <td className="uppercase">{s.status}</td>
                   <td className="capitalize">{s.station}</td>
                   <td>{data?.names[s.holder_id] ?? "—"}</td>
@@ -71,7 +71,7 @@ function Wip() {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">Rows turn red after {threshold} minutes at one station. Tagged trays can be cleared from the sublot once exported.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Rows turn red after {threshold} minutes at one station.</p>
     </AppShell>
   );
 }

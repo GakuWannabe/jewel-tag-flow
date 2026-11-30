@@ -19,7 +19,7 @@ const TILES: { to: string; label: string; sub: string; icon: typeof Scale; roles
   { to: "/wip", label: "WIP dashboard", sub: "Live tray status", icon: Activity, roles: ["manager", "auditor"] },
   { to: "/reports", label: "Throughput", sub: "Items per hour", icon: BarChart3, roles: ["manager", "auditor"] },
   { to: "/manager/activity", label: "Who did what", sub: "Weights · HUIDs · moves by user", icon: History, roles: ["manager", "auditor"] },
-  { to: "/manager/master", label: "Master data", sub: "Branches · vendors · trays", icon: Database, roles: ["manager", "auditor"] },
+  { to: "/manager/master", label: "Master data", sub: "Branches · vendors · products", icon: Database, roles: ["manager", "auditor"] },
   { to: "/manager/users", label: "Users", sub: "Staff & PINs", icon: Users, roles: ["manager"] },
   { to: "/manager/settings", label: "Settings", sub: "Tolerance · export map · bots", icon: Settings, roles: ["manager"] },
 ];

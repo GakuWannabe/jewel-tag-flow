@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useId } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { db } from "@/lib/db";
 import { onFlushed, useSync } from "@/lib/offline";
@@ -8,11 +8,12 @@ import type { Snap, StepKey } from "./steps/shared";
 
 export function useTraySessions(snap: Snap) {
   const { queue } = useSync();
+  const uid = useId();
   const query = useQuery({
     queryKey: ["sublot-tray-progress", snap.sublot.id],
     queryFn: async () => {
       const [sessions, items, huids] = await Promise.all([
-        db.from("tray_sessions").select("id,status,trays(tray_code)").eq("sublot_id", snap.sublot.id).neq("status", "cleared"),
+        db.from("tray_sessions").select("id,status,tray_label").eq("sublot_id", snap.sublot.id).is("removed_at", null).neq("status", "cleared"),
         db.from("items").select("id,tray_session_id,compartment_no,gross_weight,pcs").eq("sublot_id", snap.sublot.id).is("deleted_at", null),
         db.from("item_huids").select("item_id,items!inner(sublot_id)").eq("items.sublot_id", snap.sublot.id).is("removed_at", null),
       ]);
@@ -24,13 +25,13 @@ export function useTraySessions(snap: Snap) {
   const refetch = query.refetch;
   useEffect(() => {
     const kick = () => { void refetch(); };
-    const ch = db.channel(`tray-progress-${snap.sublot.id}`)
+    const ch = db.channel(`tray-progress-${snap.sublot.id}-${uid}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "items", filter: `sublot_id=eq.${snap.sublot.id}` }, kick)
       .on("postgres_changes", { event: "*", schema: "public", table: "tray_sessions", filter: `sublot_id=eq.${snap.sublot.id}` }, kick)
       .on("postgres_changes", { event: "*", schema: "public", table: "item_huids" }, kick).subscribe();
     const stop = onFlushed(kick);
     return () => { stop(); void db.removeChannel(ch); };
-  }, [snap.sublot.id, refetch]);
+  }, [snap.sublot.id, refetch, uid]);
   const counts = new Map<string, number>();
   for (const h of query.data?.huids ?? []) counts.set(h.item_id, (counts.get(h.item_id) ?? 0) + 1);
   let rows: any[] = (query.data?.items ?? []).map((i: any) => ({ ...i }));
@@ -54,8 +55,8 @@ export function useTraySessions(snap: Snap) {
     const weighed = items.filter((i: any) => i.gross_weight != null).length;
     const matched = items.filter((i: any) => (own ? snap.itemHuids[i.id]?.length ?? 0 : counts.get(i.id) ?? 0) === i.pcs).length;
     const finished = !["empty", "loaded"].includes(status) && items.length > 0 && weighed === items.length && matched === items.length;
-    return { id: s.id as string, code: s.trays.tray_code as string, status: status as string, total: items.length, weighed, matched, finished };
-  }).sort((a: any, b: any) => a.code.localeCompare(b.code));
+    return { id: s.id as string, code: s.tray_label as string, status: status as string, total: items.length, weighed, matched, finished };
+  }).sort((a: any, b: any) => a.code.length - b.code.length || a.code.localeCompare(b.code));
   return { ...query, sessions };
 }
 
@@ -70,6 +71,7 @@ export function TraySwitcher({ snap, step }: { snap: Snap; step: StepKey }) {
         {!sessions.length && <option value={snap.session.id}>{snap.tray.tray_code}</option>}
         {sessions.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.weighed}/{s.total} weighed{s.finished ? " ✓" : ""}</option>)}
       </select>
+      <Link to="/station" search={{ sublot: snap.sublot.id }} className="rounded-md border-2 px-3 py-2 text-base font-bold">Edit trays</Link>
       {isError && <span className="text-sm text-destructive">Tray list unavailable</span>}
     </label>
   );

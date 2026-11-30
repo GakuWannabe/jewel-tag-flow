@@ -22,7 +22,7 @@ const ITEM_COLS = "id,tray_session_id,compartment_no,sublot_id,sequence,gross_we
 async function fetchSnap(sessionId: string): Promise<Snap> {
   const { data: s, error } = await db
     .from("tray_sessions")
-    .select("id,status,station,sublot_id, trays(tray_code,rows,columns,compartment_count), sublots(id,status,sublot_no, lots(lot_no, branches(branch_code)), product_types(base_code,name,default_pcs,allowed_pcs))")
+    .select("id,status,station,sublot_id,tray_label,rows,columns, sublots(id,status,sublot_no, lots(lot_no, branches(branch_code)), product_types(base_code,name,default_pcs,allowed_pcs))")
     .eq("id", sessionId)
     .single();
   if (error) throw new Error(error.message);
@@ -37,7 +37,7 @@ async function fetchSnap(sessionId: string): Promise<Snap> {
   const its = (items.data ?? []) as Item[];
   return {
     session: { id: s.id, status: s.status, station: s.station, sublot_id: s.sublot_id },
-    tray: s.trays,
+    tray: { tray_code: s.tray_label, rows: s.rows, columns: s.columns, compartment_count: s.rows * s.columns },
     sublot: {
       id: s.sublots.id, status: s.sublots.status, sublot_no: s.sublots.sublot_no, lot_no: s.sublots.lots.lot_no,
       branch_code: s.sublots.lots.branches?.branch_code ?? "",
