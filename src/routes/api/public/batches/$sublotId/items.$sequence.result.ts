@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { cors, preflight } from "@/lib/cors.server";
 import { z } from "zod";
-import { botGuard, json } from "@/lib/bot-auth.server";
+import { botGuard, json, PHOTO_BUCKET } from "@/lib/bot-auth.server";
 
 const Body = z.object({
   actual_ser_no: z.number().int().nullable().optional(),
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/public/batches/$sublotId/items/$seque
         const { data: sub } = await g.admin.from("sublots").select("status").eq("id", params.sublotId).single();
         if (!sub) return json({ error: "Sublot not found" }, 404);
         if (sub.status === "halted") return json({ error: "Sublot halted — stop", halt: true }, 409);
-        const { data: item } = await g.admin.from("items").select("id,ser_no,compcode,ic").eq("sublot_id", params.sublotId).eq("sequence", seq).is("deleted_at", null).maybeSingle();
+        const { data: item } = await g.admin.from("items").select("id,ser_no,compcode,ic,photo_url").eq("sublot_id", params.sublotId).eq("sequence", seq).is("deleted_at", null).maybeSingle();
         if (!item) return json({ error: "No item at that sequence" }, 404);
         // A mismatch can only be checked once a number was already recorded; the first report IS the number.
         const mismatch = b.status === "ok" && b.actual_ser_no != null && item.ser_no != null && b.actual_ser_no !== item.ser_no;
@@ -34,7 +34,16 @@ export const Route = createFileRoute("/api/public/batches/$sublotId/items/$seque
         });
         if (b.actual_ser_no != null) {
           const filename = `${item.compcode ?? ""}${item.ic ?? ""}${b.actual_ser_no}.jpg`.toLowerCase();
-          await g.admin.from("items").update({ ser_no: b.actual_ser_no, actual_ser_no: b.actual_ser_no, photo_filename: filename }).eq("id", item.id);
+          const update: Record<string, unknown> = { ser_no: b.actual_ser_no, actual_ser_no: b.actual_ser_no, photo_filename: filename };
+          // A photo taken before tagging sits under a provisional name: give it the ERP name now.
+          const target = `${params.sublotId}/${filename}`;
+          if (item.photo_url && item.photo_url !== target) {
+            const bucket = g.admin.storage.from(PHOTO_BUCKET);
+            await bucket.remove([target]);
+            const { error: mvErr } = await bucket.move(item.photo_url, target);
+            if (!mvErr) Object.assign(update, { photo_url: target, photo_delivered_at: null });
+          }
+          await g.admin.from("items").update(update).eq("id", item.id);
         }
         if (mismatch || b.status === "failed") {
           await g.admin.from("sublots").update({ status: "halted", halt_reason: mismatch ? "bot_mismatch" : "bot_failed" }).eq("id", params.sublotId);

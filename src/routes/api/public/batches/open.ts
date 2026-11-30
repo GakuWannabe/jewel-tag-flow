@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { cors, preflight } from "@/lib/cors.server";
 import { botGuard, json } from "@/lib/bot-auth.server";
 
-// Sublots waiting for the bot to tag them: sealed, not yet photographed.
+// Sublots waiting for the bot: sealed or already with the photographer, and still holding untagged items.
 export const Route = createFileRoute("/api/public/batches/open")({
   server: {
     handlers: {
@@ -13,10 +13,16 @@ export const Route = createFileRoute("/api/public/batches/open")({
         const { data, error } = await g.admin
           .from("sublots")
           .select("id,sublot_no,status,lot_type, lots(lot_no, branches(branch_code)), product_types(name,base_code), items(count)")
-          .eq("status", "sealed")
+          .in("status", ["sealed", "photography", "ready_to_export"])
           .is("deleted_at", null);
         if (error) return json({ error: error.message }, 500);
+        const ids = (data ?? []).map((s: any) => s.id);
+        const { data: untagged } = ids.length
+          ? await g.admin.from("items").select("sublot_id").in("sublot_id", ids).is("deleted_at", null).is("ser_no", null)
+          : { data: [] };
+        const waiting = new Set((untagged ?? []).map((i: any) => i.sublot_id));
         const sublots = (data ?? [])
+          .filter((s: any) => waiting.has(s.id))
           .map((s: any) => ({
             sublot_id: s.id,
             lot_no: s.lots?.lot_no ?? "",
