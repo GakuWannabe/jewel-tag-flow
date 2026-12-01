@@ -5,7 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
-import { Scale, Package, Database, Users, Settings, Activity, BarChart3, History, AlertTriangle } from "lucide-react";
+import { Zap, Scale, Package, Database, Users, Settings, Activity, BarChart3, History, AlertTriangle } from "lucide-react";
 import type { Role } from "@/lib/types";
 
 export const Route = createFileRoute("/_authenticated/app")({
@@ -14,6 +14,7 @@ export const Route = createFileRoute("/_authenticated/app")({
 });
 
 const TILES: { to: string; label: string; sub: string; icon: typeof Scale; roles: Role[] }[] = [
+  { to: "/quick", label: "Quick entry", sub: "Small or mixed packet · one screen", icon: Zap, roles: ["staff", "manager"] },
   { to: "/station", label: "Tray station", sub: "Load · weigh · HUID", icon: Scale, roles: ["staff", "manager"] },
   { to: "/manager/lots", label: "Lots & sublots", sub: "Create · import · seal · export", icon: Package, roles: ["manager", "auditor"] },
   { to: "/wip", label: "WIP dashboard", sub: "Live tray status", icon: Activity, roles: ["manager", "auditor"] },

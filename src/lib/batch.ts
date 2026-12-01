@@ -20,7 +20,7 @@ export async function loadBatch(client: any, sublotId: string) {
   if (error || !sublot) throw new Error("Sublot not found");
   const { data: items } = await client
     .from("items")
-    .select("*, tray_sessions(tray_label), item_huids(position, removed_at, huid_pool(huid))")
+    .select("*, tray_sessions(tray_label), item_huids(position, removed_at, huid_pool(huid)), quick_lines(*, product_types(name), vendors(code), purities(purity_label))")
     .eq("sublot_id", sublotId)
     .is("deleted_at", null)
     .order("sequence", { ascending: true });
@@ -31,18 +31,22 @@ export async function loadBatch(client: any, sublotId: string) {
   const vendor = sublot.vendors ?? lot.vendors;
   const rows: BotRow[] = (items ?? [])
     .filter((i: any) => i.sequence != null)
-    .map((i: any) => ({
+    .map((i: any) => {
+      // Quick entry: every row carries its own line (product, vendor, purity, wastage, making)
+      const ql = i.quick_lines;
+      const price = (k: string) => (ql ? ql[k] : pick(k));
+      return {
       gross_weight: Number(i.gross_weight),
       less_weight: Number(i.less_weight),
-      melting: Number(pick("melting")),
-      wastage_pct: Number(pick("wastage_pct")),
+      melting: Number(price("melting")),
+      wastage_pct: Number(price("wastage_pct")),
       narration: i.narration ?? "",
       pcs: i.pcs,
-      making_value: Number(pick("making_value")),
-      making_type: pick("making_type"),
-      purity_label: purity?.purity_label ?? "",
-      vendor_code: vendor?.code ?? "",
-      product_name: sublot.product_types?.name ?? "",
+      making_value: Number(price("making_value")),
+      making_type: price("making_type"),
+      purity_label: (ql ? ql.purities : purity)?.purity_label ?? "",
+      vendor_code: (ql ? ql.vendors : vendor)?.code ?? "",
+      product_name: ql?.product_types?.name ?? sublot.product_types?.name ?? "",
       branch_name: lot.branches?.branch_name ?? "",
       huids: (i.item_huids ?? [])
         .filter((h: any) => !h.removed_at)
@@ -53,11 +57,12 @@ export async function loadBatch(client: any, sublotId: string) {
       type: i.type,
       ic: i.ic,
       expected_ser_no: i.ser_no,
-      tray_code: i.tray_sessions?.tray_label,
+      tray_code: i.tray_sessions?.tray_label ?? (ql ? "Q" : undefined),
       compartment_no: i.compartment_no,
       photo_filename: i.photo_filename ?? null,
       has_photo: !!i.photo_url,
-    }));
+    };
+    });
   return { sublot, lot, items: items ?? [], rows };
 }
 

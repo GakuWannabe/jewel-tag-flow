@@ -1,6 +1,13 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { createFileRoute } from "@tanstack/react-router";
 import { cors, preflight } from "@/lib/cors.server";
 import { botGuard, json } from "@/lib/bot-auth.server";
+
+/** A quick-entry packet mixes products: name them all, e.g. "Quick: MANGALSUTRA, PENDANT". */
+function quickName(lines: any[] | null | undefined): string {
+  const names = [...new Set((lines ?? []).sort((a, b) => a.line_no - b.line_no).map((l) => l.product_types?.name).filter(Boolean))];
+  return `Quick: ${names.join(", ")}`;
+}
 
 // Sublots waiting for the bot: sealed or already with the photographer, and still holding untagged items.
 export const Route = createFileRoute("/api/public/batches/open")({
@@ -12,7 +19,7 @@ export const Route = createFileRoute("/api/public/batches/open")({
         if (g instanceof Response) return g;
         const { data, error } = await g.admin
           .from("sublots")
-          .select("id,sublot_no,status,lot_type, lots(lot_no, branches(branch_code)), product_types(name,base_code), items(count)")
+          .select("id,sublot_no,status,lot_type, lots(lot_no, branches(branch_code)), product_types(name,base_code), items(count), quick_lines(line_no, product_types(name))")
           .in("status", ["sealed", "photography", "ready_to_export"])
           .is("deleted_at", null);
         if (error) return json({ error: error.message }, 500);
@@ -27,7 +34,7 @@ export const Route = createFileRoute("/api/public/batches/open")({
             sublot_id: s.id,
             lot_no: s.lots?.lot_no ?? "",
             sublot_no: s.sublot_no,
-            product_name: s.product_types?.name ?? "",
+            product_name: s.lot_type === "quick" ? quickName(s.quick_lines) : s.product_types?.name ?? "",
             ic: `${s.lots?.branches?.branch_code ?? ""}${s.product_types?.base_code ?? ""}`,
             branch_code: s.lots?.branches?.branch_code ?? "",
             total_items: s.items?.[0]?.count ?? 0,

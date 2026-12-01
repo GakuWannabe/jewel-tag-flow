@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -96,7 +96,8 @@ function SublotPage() {
         {s.halt_reason && <span className="font-bold text-destructive">{s.halt_reason.replace(/_/g, " ")}</span>}
         <div className="ml-auto flex flex-wrap gap-2">
           {isMgr && s.status === "draft" && <Button className="h-12" disabled={!!busy} onClick={() => run("issue", async () => { const { error } = await db.from("sublots").update({ status: "issued" }).eq("id", id); if (error) throw error; toast.success("Issued — staff can now load trays"); })}>Issue to staff</Button>}
-          {isMgr && s.status === "halted" && <Button variant="outline" onClick={() => run("reopen", () => rpc("manager_reopen_sublot", { p_sublot: id, p_status: "weighing" }))}>Reopen for weighing</Button>}
+          {s.lot_type === "quick" && <Button asChild variant="outline"><Link to="/quick/$sublotId" params={{ sublotId: id }}>Open quick entry</Link></Button>}
+          {isMgr && s.status === "halted" && <Button variant="outline" onClick={() => run("reopen", () => rpc("manager_reopen_sublot", { p_sublot: id, p_status: "weighing" }))}>{s.lot_type === "quick" ? "Reopen for corrections" : "Reopen for weighing"}</Button>}
           {isMgr && s.status === "halted" && s.halt_reason === "bot_mismatch" && <Button variant="outline" onClick={() => run("reopen", () => rpc("manager_reopen_sublot", { p_sublot: id, p_status: "sealed" }))}>Clear halt (back to sealed)</Button>}
           {isMgr && s.status === "halted" && s.halt_reason === "reconciliation_failed" && overrides.length === 0 && (
             <Button variant="destructive" onClick={() => setOvOpen(true)}>Override variance…</Button>
@@ -247,6 +248,15 @@ function SublotPage() {
               The sublot is released to tagging even though the numbers don't match. This is recorded permanently with your name and can never be edited or deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {s.lot_type === "quick" && recon && recon.target_pcs != null && (
+            <table className="num w-full text-sm">
+              <thead className="font-sans text-left text-xs text-muted-foreground"><tr><th className="p-1" /><th>Declared</th><th>Entered</th></tr></thead>
+              <tbody>
+                <tr className="border-t"><td className="p-1 font-sans font-semibold">Pieces</td><td>{recon.target_pcs}</td><td>{recon.entered_pcs}</td></tr>
+                <tr className="border-t"><td className="p-1 font-sans font-semibold">Gross weight</td><td>{fmt3(recon.target_gross)}</td><td>{fmt3(recon.entered_gross)}</td></tr>
+              </tbody>
+            </table>
+          )}
           {target && recon && (
             <table className="num w-full text-sm">
               <thead className="font-sans text-left text-xs text-muted-foreground"><tr><th className="p-1" /><th>Declared</th><th>Entered</th></tr></thead>
