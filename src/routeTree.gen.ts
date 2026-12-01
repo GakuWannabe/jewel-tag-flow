@@ -22,6 +22,8 @@ import { Route as AuthenticatedManagerActivityRouteImport } from './routes/_auth
 import { Route as AuthenticatedManagerMasterRouteImport } from './routes/_authenticated/manager/master'
 import { Route as AuthenticatedManagerSettingsRouteImport } from './routes/_authenticated/manager/settings'
 import { Route as AuthenticatedManagerUsersRouteImport } from './routes/_authenticated/manager/users'
+import { Route as AuthenticatedQuickIndexRouteImport } from './routes/_authenticated/quick/index'
+import { Route as AuthenticatedQuickSublotIdRouteImport } from './routes/_authenticated/quick/$sublotId'
 import { Route as AuthenticatedStationIndexRouteImport } from './routes/_authenticated/station/index'
 import { Route as AuthenticatedStationSessionIdRouteImport } from './routes/_authenticated/station/$sessionId'
 import { Route as AuthenticatedManagerLotsIndexRouteImport } from './routes/_authenticated/manager/lots.index'
@@ -108,6 +110,17 @@ const AuthenticatedManagerUsersRoute =
     id: '/users',
     path: '/users',
     getParentRoute: () => AuthenticatedManagerRouteRoute,
+  } as any)
+const AuthenticatedQuickIndexRoute = AuthenticatedQuickIndexRouteImport.update({
+  id: '/quick/',
+  path: '/quick/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedQuickSublotIdRoute =
+  AuthenticatedQuickSublotIdRouteImport.update({
+    id: '/quick/$sublotId',
+    path: '/quick/$sublotId',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedStationIndexRoute =
   AuthenticatedStationIndexRouteImport.update({
@@ -217,7 +230,9 @@ export interface FileRoutesByFullPath {
   '/manager/master': typeof AuthenticatedManagerMasterRoute
   '/manager/settings': typeof AuthenticatedManagerSettingsRoute
   '/manager/users': typeof AuthenticatedManagerUsersRoute
+  '/quick/$sublotId': typeof AuthenticatedQuickSublotIdRoute
   '/station/$sessionId': typeof AuthenticatedStationSessionIdRoute
+  '/quick/': typeof AuthenticatedQuickIndexRoute
   '/station/': typeof AuthenticatedStationIndexRoute
   '/manager/lots/$lotId': typeof AuthenticatedManagerLotsLotIdRoute
   '/manager/sublot/$id': typeof AuthenticatedManagerSublotIdRoute
@@ -247,7 +262,9 @@ export interface FileRoutesByTo {
   '/manager/master': typeof AuthenticatedManagerMasterRoute
   '/manager/settings': typeof AuthenticatedManagerSettingsRoute
   '/manager/users': typeof AuthenticatedManagerUsersRoute
+  '/quick/$sublotId': typeof AuthenticatedQuickSublotIdRoute
   '/station/$sessionId': typeof AuthenticatedStationSessionIdRoute
+  '/quick': typeof AuthenticatedQuickIndexRoute
   '/station': typeof AuthenticatedStationIndexRoute
   '/manager/lots/$lotId': typeof AuthenticatedManagerLotsLotIdRoute
   '/manager/sublot/$id': typeof AuthenticatedManagerSublotIdRoute
@@ -279,7 +296,9 @@ export interface FileRoutesById {
   '/_authenticated/manager/master': typeof AuthenticatedManagerMasterRoute
   '/_authenticated/manager/settings': typeof AuthenticatedManagerSettingsRoute
   '/_authenticated/manager/users': typeof AuthenticatedManagerUsersRoute
+  '/_authenticated/quick/$sublotId': typeof AuthenticatedQuickSublotIdRoute
   '/_authenticated/station/$sessionId': typeof AuthenticatedStationSessionIdRoute
+  '/_authenticated/quick/': typeof AuthenticatedQuickIndexRoute
   '/_authenticated/station/': typeof AuthenticatedStationIndexRoute
   '/_authenticated/manager/lots/$lotId': typeof AuthenticatedManagerLotsLotIdRoute
   '/_authenticated/manager/sublot/$id': typeof AuthenticatedManagerSublotIdRoute
@@ -311,7 +330,9 @@ export interface FileRouteTypes {
     | '/manager/master'
     | '/manager/settings'
     | '/manager/users'
+    | '/quick/$sublotId'
     | '/station/$sessionId'
+    | '/quick/'
     | '/station/'
     | '/manager/lots/$lotId'
     | '/manager/sublot/$id'
@@ -341,7 +362,9 @@ export interface FileRouteTypes {
     | '/manager/master'
     | '/manager/settings'
     | '/manager/users'
+    | '/quick/$sublotId'
     | '/station/$sessionId'
+    | '/quick'
     | '/station'
     | '/manager/lots/$lotId'
     | '/manager/sublot/$id'
@@ -372,7 +395,9 @@ export interface FileRouteTypes {
     | '/_authenticated/manager/master'
     | '/_authenticated/manager/settings'
     | '/_authenticated/manager/users'
+    | '/_authenticated/quick/$sublotId'
     | '/_authenticated/station/$sessionId'
+    | '/_authenticated/quick/'
     | '/_authenticated/station/'
     | '/_authenticated/manager/lots/$lotId'
     | '/_authenticated/manager/sublot/$id'
@@ -496,6 +521,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/manager/users'
       preLoaderRoute: typeof AuthenticatedManagerUsersRouteImport
       parentRoute: typeof AuthenticatedManagerRouteRoute
+    }
+    '/_authenticated/quick/': {
+      id: '/_authenticated/quick/'
+      path: '/quick'
+      fullPath: '/quick/'
+      preLoaderRoute: typeof AuthenticatedQuickIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/quick/$sublotId': {
+      id: '/_authenticated/quick/$sublotId'
+      path: '/quick/$sublotId'
+      fullPath: '/quick/$sublotId'
+      preLoaderRoute: typeof AuthenticatedQuickSublotIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/station/': {
       id: '/_authenticated/station/'
@@ -643,7 +682,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAppRoute: typeof AuthenticatedAppRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedWipRoute: typeof AuthenticatedWipRoute
+  AuthenticatedQuickSublotIdRoute: typeof AuthenticatedQuickSublotIdRoute
   AuthenticatedStationSessionIdRoute: typeof AuthenticatedStationSessionIdRoute
+  AuthenticatedQuickIndexRoute: typeof AuthenticatedQuickIndexRoute
   AuthenticatedStationIndexRoute: typeof AuthenticatedStationIndexRoute
 }
 
@@ -652,7 +693,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAppRoute: AuthenticatedAppRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedWipRoute: AuthenticatedWipRoute,
+  AuthenticatedQuickSublotIdRoute: AuthenticatedQuickSublotIdRoute,
   AuthenticatedStationSessionIdRoute: AuthenticatedStationSessionIdRoute,
+  AuthenticatedQuickIndexRoute: AuthenticatedQuickIndexRoute,
   AuthenticatedStationIndexRoute: AuthenticatedStationIndexRoute,
 }
 

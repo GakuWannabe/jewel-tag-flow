@@ -53,7 +53,7 @@ function StationPick() {
   const { data, refetch } = useQuery({
     queryKey: ["station-index"],
     queryFn: async () => {
-      const s = await db.from("sublots").select("id,sublot_no,status,lot_type,lot_id, lots(lot_no), product_types(base_code,name)").in("status", ["issued", "loading", "weighing", "halted"]).is("deleted_at", null);
+      const s = await db.from("sublots").select("id,sublot_no,status,lot_type,lot_id, lots(lot_no), product_types(base_code,name)").neq("lot_type", "quick").in("status", ["issued", "loading", "weighing", "halted"]).is("deleted_at", null);
       const v = { sublots: s.data ?? [] };
       await snapSet("station-index", v);
       return v;
