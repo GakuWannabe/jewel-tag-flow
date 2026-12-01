@@ -25,6 +25,7 @@ export type Database = {
           kind: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -60,6 +61,7 @@ export type Database = {
           status: string
           sublot_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actual_ser_no?: number | null
           bot_client_id?: string | null
@@ -105,6 +107,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           branch_code: string
@@ -137,6 +140,7 @@ export type Database = {
           item_id: string | null
           note: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -175,6 +179,7 @@ export type Database = {
           reason: string
           sublot_id: string | null
         }
+        ComputedFields: never
         Insert: {
           deleted_at?: string
           deleted_by: string
@@ -226,6 +231,7 @@ export type Database = {
           source: string
           sublot_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string | null
           assigned_by?: string | null
@@ -289,6 +295,7 @@ export type Database = {
           sublot_id: string | null
           tray_code: string | null
         }
+        ComputedFields: never
         Insert: {
           compartment_no?: number | null
           corrected_at?: string
@@ -347,6 +354,7 @@ export type Database = {
           removed_at: string | null
           removed_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -401,6 +409,7 @@ export type Database = {
           sublot_id: string | null
           tray_code: string | null
         }
+        ComputedFields: never
         Insert: {
           compartment_no?: number | null
           gross_weight?: number | null
@@ -479,6 +488,7 @@ export type Database = {
           photo_skip_reason: string | null
           photo_skipped_at: string | null
           photo_url: string | null
+          quick_line_id: string | null
           scale_serial: string | null
           sequence: number | null
           ser_no: number | null
@@ -493,6 +503,7 @@ export type Database = {
           weighed_at: string | null
           weighed_by: string | null
         }
+        ComputedFields: never
         Insert: {
           actual_ser_no?: number | null
           barcode?: string | null
@@ -513,7 +524,7 @@ export type Database = {
           id?: string
           less_weight?: number
           narration?: string | null
-          net_weight?: number | null
+          net_weight?: never
           pcs?: number
           photo_delivered_at?: string | null
           photo_filename?: string | null
@@ -521,6 +532,7 @@ export type Database = {
           photo_skip_reason?: string | null
           photo_skipped_at?: string | null
           photo_url?: string | null
+          quick_line_id?: string | null
           scale_serial?: string | null
           sequence?: number | null
           ser_no?: number | null
@@ -555,7 +567,7 @@ export type Database = {
           id?: string
           less_weight?: number
           narration?: string | null
-          net_weight?: number | null
+          net_weight?: never
           pcs?: number
           photo_delivered_at?: string | null
           photo_filename?: string | null
@@ -563,6 +575,7 @@ export type Database = {
           photo_skip_reason?: string | null
           photo_skipped_at?: string | null
           photo_url?: string | null
+          quick_line_id?: string | null
           scale_serial?: string | null
           sequence?: number | null
           ser_no?: number | null
@@ -578,6 +591,13 @@ export type Database = {
           weighed_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "items_quick_line_id_fkey"
+            columns: ["quick_line_id"]
+            isOneToOne: false
+            referencedRelation: "quick_lines"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "items_sublot_id_fkey"
             columns: ["sublot_id"]
@@ -602,6 +622,7 @@ export type Database = {
           lot_no: string
           summary: Json | null
         }
+        ComputedFields: never
         Insert: {
           deleted_at?: string
           deleted_by?: string | null
@@ -629,6 +650,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -682,6 +704,7 @@ export type Database = {
           vendor_id: string | null
           wastage_pct: number | null
         }
+        ComputedFields: never
         Insert: {
           branch_id: string
           closed_at?: string | null
@@ -760,6 +783,7 @@ export type Database = {
           sequence: number | null
           sublot_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           device_id?: string | null
@@ -795,6 +819,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           allowed_pcs?: number[]
@@ -841,6 +866,7 @@ export type Database = {
           name: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -869,6 +895,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -893,32 +920,156 @@ export type Database = {
         }
         Relationships: []
       }
+      quick_lines: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          line_no: number
+          making_type: Database["public"]["Enums"]["making_type"]
+          making_value: number
+          melting: number | null
+          narration: string | null
+          product_type_id: string
+          purity_id: string | null
+          sublot_id: string
+          updated_at: string | null
+          updated_by: string | null
+          vendor_id: string | null
+          wastage_pct: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          line_no: number
+          making_type?: Database["public"]["Enums"]["making_type"]
+          making_value?: number
+          melting?: number | null
+          narration?: string | null
+          product_type_id: string
+          purity_id?: string | null
+          sublot_id: string
+          updated_at?: string | null
+          updated_by?: string | null
+          vendor_id?: string | null
+          wastage_pct?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          line_no?: number
+          making_type?: Database["public"]["Enums"]["making_type"]
+          making_value?: number
+          melting?: number | null
+          narration?: string | null
+          product_type_id?: string
+          purity_id?: string | null
+          sublot_id?: string
+          updated_at?: string | null
+          updated_by?: string | null
+          vendor_id?: string | null
+          wastage_pct?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quick_lines_product_type_id_fkey"
+            columns: ["product_type_id"]
+            isOneToOne: false
+            referencedRelation: "product_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quick_lines_purity_id_fkey"
+            columns: ["purity_id"]
+            isOneToOne: false
+            referencedRelation: "purities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quick_lines_sublot_id_fkey"
+            columns: ["sublot_id"]
+            isOneToOne: false
+            referencedRelation: "sublots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quick_lines_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quick_targets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          declared_gross_weight: number
+          declared_pieces: number
+          sublot_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          declared_gross_weight: number
+          declared_pieces: number
+          sublot_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          declared_gross_weight?: number
+          declared_pieces?: number
+          sublot_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quick_targets_sublot_id_fkey"
+            columns: ["sublot_id"]
+            isOneToOne: true
+            referencedRelation: "sublots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reconciliations: {
         Row: {
           created_at: string
           created_by: string | null
+          entered_gross: number | null
           entered_net: number | null
           entered_pcs: number | null
           entered_tags: number | null
           huids_remaining: number | null
           id: string
+          mode: string
           passed: boolean
           sublot_id: string | null
+          target_gross: number | null
           target_net: number | null
           target_pcs: number | null
           target_tags: number | null
           tolerance: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
+          entered_gross?: number | null
           entered_net?: number | null
           entered_pcs?: number | null
           entered_tags?: number | null
           huids_remaining?: number | null
           id?: string
+          mode?: string
           passed: boolean
           sublot_id?: string | null
+          target_gross?: number | null
           target_net?: number | null
           target_pcs?: number | null
           target_tags?: number | null
@@ -927,13 +1078,16 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          entered_gross?: number | null
           entered_net?: number | null
           entered_pcs?: number | null
           entered_tags?: number | null
           huids_remaining?: number | null
           id?: string
+          mode?: string
           passed?: boolean
           sublot_id?: string | null
+          target_gross?: number | null
           target_net?: number | null
           target_pcs?: number | null
           target_tags?: number | null
@@ -958,6 +1112,7 @@ export type Database = {
           voided_at: string
           voided_by: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           reason: string
@@ -996,19 +1151,20 @@ export type Database = {
           key: string
           updated_at: string
           updated_by: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
           updated_by?: string | null
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           key?: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -1022,6 +1178,7 @@ export type Database = {
           sublot_id: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -1071,6 +1228,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1117,6 +1275,7 @@ export type Database = {
           unsealed_at: string
           unsealed_by: string | null
         }
+        ComputedFields: never
         Insert: {
           from_status?: string | null
           id?: string
@@ -1166,6 +1325,7 @@ export type Database = {
           vendor_id: string | null
           wastage_pct: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1265,6 +1425,7 @@ export type Database = {
           resolved_by: string | null
           sublot_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1305,6 +1466,7 @@ export type Database = {
           superseded_at: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           assigned_item_id?: string | null
           assumed?: boolean
@@ -1373,6 +1535,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           columns: number
@@ -1452,6 +1615,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           columns: number
@@ -1488,6 +1652,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -1510,6 +1675,7 @@ export type Database = {
           reason: string
           sublot_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actual_snapshot?: Json | null
           created_at?: string
@@ -1549,6 +1715,7 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -1577,10 +1744,15 @@ export type Database = {
     }
     Functions: {
       _do_seal: { Args: { p_sublot: string }; Returns: number }
-      _is_service: { Args: never; Returns: boolean }
+      _is_service: { Args: Record<PropertyKey, never>; Returns: boolean }
       _next_tray_label: { Args: { p_lot: string }; Returns: string }
+      _quick_put_lines: {
+        Args: { p_lines: Json; p_sublot: string }
+        Returns: undefined
+      }
       _require_editable: { Args: { _sublot: string }; Returns: undefined }
-      _require_worker: { Args: never; Returns: undefined }
+      _require_quick: { Args: { p_sublot: string }; Returns: undefined }
+      _require_worker: { Args: Record<PropertyKey, never>; Returns: undefined }
       _seal_blocker: { Args: { p_sublot: string }; Returns: string }
       _tray_label: { Args: { n: number }; Returns: string }
       add_tray: {
@@ -1644,6 +1816,16 @@ export type Database = {
         }
         Returns: string
       }
+      create_quick_packet: {
+        Args: {
+          p_branch: string
+          p_gross?: number
+          p_lines: Json
+          p_notes?: string
+          p_pieces?: number
+        }
+        Returns: string
+      }
       delete_lot: {
         Args: { p_confirm: string; p_lot: string }
         Returns: string[]
@@ -1688,8 +1870,8 @@ export type Database = {
         Args: { p_rows: Json; p_sublot: string }
         Returns: number
       }
-      is_mgr: { Args: never; Returns: boolean }
-      is_mgr_or_aud: { Args: never; Returns: boolean }
+      is_mgr: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_mgr_or_aud: { Args: Record<PropertyKey, never>; Returns: boolean }
       manager_reopen_sublot: {
         Args: {
           p_status: Database["public"]["Enums"]["sublot_status"]
@@ -1705,6 +1887,28 @@ export type Database = {
       move_item: { Args: { p_item: string; p_to: number }; Returns: undefined }
       override_variance: {
         Args: { p_reason: string; p_sublot: string }
+        Returns: undefined
+      }
+      quick_delete_item: { Args: { p_item: string }; Returns: undefined }
+      quick_has_totals: { Args: { p_sublot: string }; Returns: boolean }
+      quick_save_item: {
+        Args: {
+          p_gross: number
+          p_huids: string[]
+          p_item: string
+          p_less: number
+          p_line: number
+          p_narration: string
+          p_sublot: string
+        }
+        Returns: number
+      }
+      quick_save_lines: {
+        Args: { p_lines: Json; p_sublot: string }
+        Returns: undefined
+      }
+      quick_set_totals: {
+        Args: { p_gross: number; p_pieces: number; p_sublot: string }
         Returns: undefined
       }
       refresh_photo_status: { Args: { p_sublot: string }; Returns: string }
@@ -1728,6 +1932,7 @@ export type Database = {
         Returns: undefined
       }
       seal_sublot: { Args: { p_sublot: string }; Returns: number }
+      send_quick_packet: { Args: { p_sublot: string }; Returns: boolean }
       set_compartment: {
         Args: {
           p_compartment: number
