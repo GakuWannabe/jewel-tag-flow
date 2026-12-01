@@ -148,6 +148,13 @@
       "when": 1796157898817,
       "tag": "0020_run_pending_quick_entry",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796157958817,
+      "tag": "0021_quick_seal_groups_products",
+      "breakpoints": true
     }
   ]
 }
