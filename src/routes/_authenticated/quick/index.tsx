@@ -110,7 +110,7 @@ function NewPacket({ onCancel }: { onCancel: () => void }) {
         const t = e.target as HTMLElement;
         if (t.tagName === "BUTTON" || t.getAttribute("aria-label") === "Total gross weight") return;
         e.preventDefault();
-        const els = [...e.currentTarget.querySelectorAll<HTMLElement>("input,select,button[type=submit]")].filter((x) => !(x as HTMLInputElement).disabled);
+        const els = [...e.currentTarget.querySelectorAll<HTMLElement>("input,select,button[role=combobox],button[type=submit]")].filter((x) => !(x as HTMLInputElement).disabled);
         els[els.indexOf(t) + 1]?.focus();
       }}>
       <div className="flex flex-wrap items-center gap-2">
