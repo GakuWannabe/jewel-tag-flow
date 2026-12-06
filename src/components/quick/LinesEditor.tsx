@@ -2,6 +2,7 @@
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchPick } from "@/components/SearchPick";
 import { MAKING_TYPES, emptyLine, type LineDraft } from "@/lib/quick";
 
 const sel = "h-11 w-full rounded-md border-2 bg-background px-2 text-base focus:border-ring";
@@ -26,21 +27,17 @@ export function LinesEditor({ lines, setLines, masters, branchId, locked }: {
   return (
     <div className="space-y-2">
       {lines.map((l, i) => (
-        <div key={l.line_no} className="grid grid-cols-2 gap-2 rounded-xl border-2 bg-card p-3 sm:grid-cols-[3rem_2fr_1.2fr_1fr_5rem_6rem_5rem_1.5fr_auto] sm:items-end">
+        <div key={l.line_no} className="grid grid-cols-2 gap-2 rounded-xl border-2 bg-card p-3 sm:grid-cols-[3rem_2fr_1.5fr_1fr_5rem_6rem_5rem_1.5fr_auto] sm:items-end">
           <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-lg font-extrabold text-primary-foreground" title={`Alt+${l.line_no}`}>{l.line_no}</span>
           </div>
           <label className="col-span-2 sm:col-span-1"><span className="text-xs font-bold uppercase text-muted-foreground">Product</span>
-            <select className={sel} disabled={locked} value={l.product_type_id} onChange={(e) => set(i, { product_type_id: e.target.value })} aria-label={`Line ${l.line_no} product`}>
-              <option value="">Choose…</option>
-              {products.map((p: any) => <option key={p.id} value={p.id}>{p.name} ({p.base_code})</option>)}
-            </select>
+            <SearchPick value={l.product_type_id} onChange={(v) => set(i, { product_type_id: v })} disabled={locked} placeholder="Choose product…" ariaLabel={`Line ${l.line_no} product`}
+              options={products.map((p: any) => ({ v: p.id, label: `${p.name} (${p.base_code})`, search: `${p.base_code} ${p.name}` }))} />
           </label>
           <label><span className="text-xs font-bold uppercase text-muted-foreground">Vendor</span>
-            <select className={sel} disabled={locked} value={l.vendor_id} onChange={(e) => set(i, { vendor_id: e.target.value })} aria-label={`Line ${l.line_no} vendor`}>
-              <option value="">None</option>
-              {masters.vendors.map((v: any) => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}
-            </select>
+            <SearchPick value={l.vendor_id} onChange={(v) => set(i, { vendor_id: v })} disabled={locked} placeholder="Choose vendor…" ariaLabel={`Line ${l.line_no} vendor`}
+              options={[{ v: "", label: "None", search: "none" }, ...masters.vendors.map((v: any) => ({ v: v.id, label: `${v.code} · ${v.name}`, search: `${v.code} ${v.name}` }))]} />
           </label>
           <label><span className="text-xs font-bold uppercase text-muted-foreground">Purity</span>
             <select className={sel} disabled={locked} value={l.purity_id} onChange={(e) => set(i, { purity_id: e.target.value })} aria-label={`Line ${l.line_no} purity`}>
